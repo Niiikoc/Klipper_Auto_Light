@@ -1,21 +1,27 @@
 # ☀️ Klipper Auto Light
 
-**Klipper Auto Light** is a flexible Python extension for Klipper that automatically adjusts your printer's case light brightness based on time schedules throughout the day.  
-You can define up to **5 custom time schedules** with different brightness levels, and the script will automatically switch between them based on the current time.
+**Klipper Auto Light** is a lightweight Klipper extension that runs your printer's lights for you:
+case lights, LED strips and neopixels follow the time of day, react to your prints
+(bright while printing, a green "done" glow, red on error) and fade smoothly between it all.
+With [klipper-led_effect](https://github.com/julianschill/klipper-led_effect) installed it can
+also switch animations for you — without you writing a single macro.
 
 ---
 
 ## ✨ Features
 
-- 🔆 Automatically adjusts light brightness based on time schedules  
-- 📅 Support for up to **5 custom time schedules** with individual brightness levels  
-- 🌙 Define different brightness for morning, afternoon, evening, and night  
-- ⚙️ Simple integration with Klipper  
-- 🕰️ Runs automatically on startup — no manual control needed  
-- 💾 Remembers its enabled/disabled state across restarts  
-- 🔧 Enable/disable individual schedules via G-Code commands  
-- 🌍 Schedules can span across midnight (e.g., 23:00-07:00)  
-- 🧩 Fully configurable via `printer.cfg`
+- 🔆 Time schedules — up to **10** per light, schedules can cross midnight
+- 🌈 **Colours** for neopixel / dotstar / `[led]` strips (`warm`, `FF8800`, `green@0.5`, RGBW…)
+- 💡 Works with `[output_pin]` (PWM or on/off), `[neopixel]`, `[dotstar]`, `[led]`, `[pca9533]`, `[pca9632]`
+- 🧩 **Several lights at once**, whole chains or only some LEDs (`sb_leds:2-3`)
+- 🖨️ **Print-aware**: own value while printing / paused, a "done" or "error" colour after the print, then back to the schedule
+- 🌅 **Smooth fades** between every change (e.g. slowly dim when a print finishes)
+- ✨ **Animations via [klipper-led_effect](https://github.com/julianschill/klipper-led_effect)** — rainbow, breathing, comet… picked automatically by time or print state
+- 🖱️ **Control panel in Mainsail** plus ready-made macro buttons for Mainsail / Fluidd
+- 🎛️ Independent light groups with `[auto_light name]` sections — combine them however you like
+- ✋ Manual values stay until you return to automatic or a print starts
+- 🧾 No hidden state: after a restart everything runs exactly as the config says
+- 🪶 Lightweight: sleeps until the next change, no busy loops
 
 ---
 
@@ -38,33 +44,29 @@ curl -O https://raw.githubusercontent.com/Niiikoc/Klipper_Auto_Light/main/auto_l
 ```
 
 ### 4️⃣ Edit your printer.cfg
-**Add the following section to your configuration:**
+**Minimal setup — add this section:**
 ```ini
 [auto_light]
-pin: caselight              # The LED/light PIN name (as defined in [output_pin])
-check_interval: 600         # Check every X seconds (default: 600 = 10 minutes)
-enabled: True               # Default state on first startup (see note below)
-# state_file: ~/printer_data/config/auto_light_state.json  # Optional: where the
-                            # enabled/disabled state is saved (defaults next to printer.cfg)
-
-# Define up to 5 schedules (format: HH:MM-HH:MM=brightness)
-# At least 1 schedule is required. Brightness range: 0.0 (off) to 1.0 (full)
-schedule_1: 07:00-14:00=1.0     # Morning: 100% brightness
-schedule_2: 14:00-19:00=0.6     # Afternoon: 60% brightness  
-schedule_3: 19:00-23:00=0.3     # Evening: 30% brightness
-schedule_4: 23:00-07:00=0.1     # Night: 10% brightness
-# schedule_5: 12:00-13:00=0.5   # Optional 5th schedule
+lights: caselight               # Name of your [output_pin] / [neopixel] / [led] ...
+schedule_1: 07:00-19:00=1.0     # Day: 100%
+schedule_2: 19:00-23:00=0.3     # Evening: 30%
+schedule_3: 23:00-07:00=0.0     # Night: off
 ```
+That's all you need. See [🚀 Quick Start](#-quick-start) for print-aware lighting
+and LED effects, [REFERENCE.md](REFERENCE.md) for every option, and
+[`example.cfg`](example.cfg) for a commented example.
 
-**⚠️ Important Notes:**
-- Make sure the `pin` matches your printer's hardware pin for the case light (as defined in your `[output_pin]` section)
-- At least **1 schedule** must be defined
-- You can define **1 to 5 schedules** based on your needs
-- Schedules can cross midnight (e.g., `23:00-07:00`)
-- Times use 24-hour format with minutes (HH:MM)
-- **`enabled` is only the default for the very first startup.** Once you use `AUTO_LIGHT_ENABLE`/`AUTO_LIGHT_DISABLE`, that choice is saved to `state_file` and restored after every restart — so a disabled light stays disabled until you re-enable it (no need to edit `printer.cfg`)
+> Older configs that use `pin:` instead of `lights:` keep working unchanged.
 
-### 5️⃣ Restart Klipper
+### 5️⃣ Optional: buttons for Mainsail / Fluidd
+```bash
+cd ~/printer_data/config
+curl -O https://raw.githubusercontent.com/Niiikoc/Klipper_Auto_Light/main/auto_light_macros.cfg
+```
+and add `[include auto_light_macros.cfg]` to `printer.cfg`
+(see [🖱️ Control from Mainsail / Fluidd](#️-control-from-mainsail--fluidd)).
+
+### 6️⃣ Restart Klipper
 ```gcode
 FIRMWARE_RESTART
 ```
@@ -85,8 +87,11 @@ cd ~/Klipper_Auto_Light
 chmod +x install.sh
 ./install.sh
 ```
-The installer symlinks `auto_light.py` into `~/klipper/klippy/extras/`, so
-updates pulled by Moonraker take effect immediately.
+The installer symlinks `auto_light.py` into `~/klipper/klippy/extras/` and
+`auto_light_macros.cfg` into `~/printer_data/config/`, so updates pulled by
+Moonraker take effect immediately. Add `[include auto_light_macros.cfg]` to
+`printer.cfg` if you want the UI buttons.
+(Other locations: `KLIPPER_PATH=... CONFIG_PATH=... ./install.sh`)
 
 > **Note:** If you previously installed with the `curl` method, delete the old
 > copy first so the symlink can be created:
@@ -114,106 +119,127 @@ Klipper for you.
 
 ---
 
-## 🧩 Available G-Code Commands
+## 🚀 Quick Start
 
-You can manually control or test the light anytime using these G-Code commands:
+Three typical setups. Copy one into `printer.cfg` and change the light name.
+Every option is in [REFERENCE.md](REFERENCE.md) and [`example.cfg`](example.cfg).
 
-| Command | Description |
-|---------|-------------|
-| `SET_AUTO_LIGHT` | Triggers an immediate check and adjusts light to current schedule |
-| `AUTO_LIGHT_ENABLE` | Enables automatic control (saved — persists across restarts) |
-| `AUTO_LIGHT_DISABLE` | Disables automatic control (saved — persists across restarts) |
-| `AUTO_LIGHT_LIST_SCHEDULES` | Lists all configured schedules and their status |
-| `AUTO_LIGHT_SCHEDULE_ENABLE ID=X` | Enables schedule X (1-5) |
-| `AUTO_LIGHT_SCHEDULE_DISABLE ID=X` | Disables schedule X (1-5) |
-
-### Examples:
-```gcode
-# Disable afternoon schedule temporarily
-AUTO_LIGHT_SCHEDULE_DISABLE ID=2
-
-# Re-enable it later
-AUTO_LIGHT_SCHEDULE_ENABLE ID=2
-
-# See all schedules and their status
-AUTO_LIGHT_LIST_SCHEDULES
-
-# Force immediate brightness check
-SET_AUTO_LIGHT
+**1. Case light by time of day**
+```ini
+[auto_light]
+lights: caselight               # your [output_pin caselight]
+schedule_1: 07:00-19:00=1.0 Day
+schedule_2: 19:00-23:00=0.3 Evening
+schedule_3: 23:00-07:00=off Night
 ```
+
+**2. Light only while printing** (great for cameras and timelapses)
+```ini
+[auto_light]
+lights: caselight
+idle: off                       # not printing: off
+printing: 1.0                   # printing: full brightness
+complete: 1.0                   # keep it on after the print ...
+show_result_for: 600            # ... for 10 minutes ...
+fade_time: 20                   # ... then fade out over 20 s
+```
+
+**3. Status LEDs with animations** (needs [klipper-led_effect](https://github.com/julianschill/klipper-led_effect))
+```ini
+[auto_light leds]
+lights: sb_leds                 # your [neopixel sb_leds]
+idle: purple@0.3                # calm colour when not printing
+printing: white
+complete: effect:sb_rainbow     # your [led_effect sb_rainbow] ...
+error: effect:sb_error          # ... and [led_effect sb_error]
+show_result_for: 30             # results play for 30 s, then back to purple
+```
+
+Values can be a brightness (`0.6`), a colour (`warm`, `FF8800`, `green@0.5`), `off`
+or `effect:<name>`. Several groups can run side by side, see
+[Multiple groups](REFERENCE.md#multiple-groups).
+
+You need **no macros** in `START_PRINT` / `END_PRINT`: Auto Light reads the print state
+from Klipper by itself. Remove any `SET_LED` / `SET_PIN` for these lights from those
+macros, or they will fight with Auto Light.
 
 ---
 
 ## 🧠 How It Works
 
-1. `auto_light.py` runs as a Klipper extension
-2. It checks the system time at regular intervals (default: every 10 minutes)
-3. It compares the current time against all **enabled** schedules
-4. During each time period, the light automatically adjusts to the configured brightness
-5. If you manually change the brightness, it will be corrected on the next check cycle
-6. You can enable/disable individual schedules without restarting Klipper
-7. When you enable or disable auto control, the state is saved to a small JSON file (`state_file`) and restored automatically after a restart
+Every group decides what to show in this order (the first match wins):
+
+1. **A value you set by hand** (`AUTOLIGHT_ON`/`OFF`, panel buttons). It lasts
+   until `AUTOLIGHT_AUTO` or the next print start.
+2. **Print values**: `printing`/`paused` during the print, then `complete`, `error` or
+   `cancelled` for `show_result_for` seconds.
+3. **Schedules**: the matching `schedule_N`, otherwise `idle`.
+
+`off` is just a brightness. It never stops Auto Light, and the next schedule turns
+the light back on.
+
+### Turning it off
+| You want | Do |
+|---|---|
+| Stop Auto Light for now | `AUTO_LIGHT_DISABLE` (all groups) or `AUTO_LIGHT_DISABLE LIGHT=leds` |
+| Turn it back on | `AUTO_LIGHT_ENABLE` (or just restart Klipper) |
+| Stop it permanently | `enabled: False` in the section, or remove the section |
+
+**Nothing is saved.** After a restart every group runs as the config says.
+When Auto Light is off, the light is **left as it is**, not switched off.
+
+> Advanced: `PART=schedule` or `PART=print` turns off only one half, e.g.
+> `AUTO_LIGHT_DISABLE PART=schedule` keeps the print colours but stops following
+> the time. See [Switches](REFERENCE.md#switches).
+
+### What do I see, and why?
+`AUTO_LIGHT_LIST_SCHEDULES` and the panel show it for each group, e.g.
+`AutoLight [default]: schedule ON | print ON | now: 30% (Evening 19:00-23:00)`.
+
+| The status ends in | Why | To change it |
+|---|---|---|
+| `(Evening 19:00-23:00)` | A schedule applies | — |
+| `(idle)` | No schedule matches now, so `idle:` applies | — |
+| `(printing)` / `(complete)` / `(error)` | A print value applies | wait |
+| `(manual, 25 s left)` / `(manual, until AUTO_LIGHT_RESUME ...)` | You set a value by hand | `AUTOLIGHT_AUTO` |
+| `(automation off, left as is)` | `AUTO_LIGHT_DISABLE` was used | `AUTO_LIGHT_ENABLE` |
 
 ---
 
-## 🔧 Example Use Cases
+## 🖱️ Control from Mainsail / Fluidd
 
-### Basic Day/Night Cycle
-```ini
-[auto_light]
-pin: caselight
-schedule_1: 08:00-20:00=1.0     # Day: Full brightness
-schedule_2: 20:00-08:00=0.2     # Night: Dim light
-```
+With `[include auto_light_macros.cfg]` (see installation step 5) you get these buttons:
 
-### Multi-Level Brightness Throughout the Day
-```ini
-[auto_light]
-pin: caselight
-schedule_1: 07:00-12:00=1.0     # Morning: 100%
-schedule_2: 12:00-14:00=0.5     # Lunch: 50% (reduce glare)
-schedule_3: 14:00-19:00=0.8     # Afternoon: 80%
-schedule_4: 19:00-23:00=0.3     # Evening: 30%
-schedule_5: 23:00-07:00=0.1     # Night: 10%
-```
+| Button | What it does |
+|---|---|
+| `AUTOLIGHT_PANEL` | Opens the control panel (Mainsail v2.9+): status, Auto / On / Dim / Off, effect buttons, Schedule and Print switches |
+| `AUTOLIGHT_AUTO` | Back to automatic now |
+| `AUTOLIGHT_ON` | On until `AUTOLIGHT_AUTO` or the next print (`VALUE=warm@0.5`, `VALUE=effect:rainbow`, `DURATION=30` optional) |
+| `AUTOLIGHT_OFF` | Off until `AUTOLIGHT_AUTO` or the next print |
+| `AUTOLIGHT_ENABLE` / `AUTOLIGHT_DISABLE` | Turn Auto Light on/off until the next restart |
 
-### Workspace Optimization
-```ini
-[auto_light]
-pin: caselight
-schedule_1: 09:00-17:00=1.0     # Work hours: Full brightness
-schedule_2: 17:00-22:00=0.4     # After work: Dim
-schedule_3: 22:00-09:00=0.0     # Sleep: Off
-```
-
-## 🔧 Advanced Configuration
-
-### Temporarily Disable a Schedule
-If you want to temporarily disable a schedule without editing `printer.cfg`:
-```gcode
-AUTO_LIGHT_SCHEDULE_DISABLE ID=3
-```
-
-This is perfect for:
-- Temporarily working late (disable evening/night schedules)
-- Weekend adjustments
-- Special events
-- Testing different brightness levels
-
-### Protection Against Errors
-- At least **1 schedule must remain enabled** at all times
-- The script prevents you from disabling the last active schedule
-- If all schedules somehow become disabled, schedule 1 will be automatically re-enabled
+All accept an optional `LIGHT=<group>`. A plain `[auto_light]` is `LIGHT=default`.
+The full command list is in [REFERENCE.md](REFERENCE.md#g-code-commands).
 
 ---
 
-## 💡 Tips & Best Practices
+## 🛠️ Troubleshooting
 
-1. **Start simple**: Begin with 2-3 schedules and adjust based on your needs
-2. **Overlap prevention**: Make sure your schedules don't have gaps (one should start when another ends)
-3. **Midnight crossing**: Use schedules like `23:00-07:00` for overnight periods
-4. **Testing**: Use `check_interval: 60` initially to test faster, then increase to 600 (10 minutes) for normal use
-5. **Manual override**: If you manually change brightness, it will be corrected on the next automatic check
+| Problem | Fix |
+|---|---|
+| Light changes at the wrong time | Check the Pi's timezone: `timedatectl`, then `sudo timedatectl set-timezone Europe/Athens` (your zone) |
+| `light '...' not found` | Use the name after the section type, e.g. `[neopixel sb_leds]` → `sb_leds` |
+| Brightness is only on/off | Your `[output_pin]` needs `pwm: True` |
+| Colours look wrong | Check `color_order` in your `[neopixel]` section |
+| `effect '...' not found` | Install klipper-led_effect and define `[led_effect <name>]` with exactly that name |
+| No dialog appears | The control panel needs Mainsail v2.9+; use the `AUTOLIGHT_*` buttons otherwise |
+| Hex colour ignored | Don't write `#` before the hex value |
+| Light is off after `FIRMWARE_RESTART` | Klipper restarts every `[output_pin]` at its `value:` (0 by default). With Auto Light on, the light then fades to its automatic value (with `idle: off` it stays off). With Auto Light off, set `value: 1` in `[output_pin ...]` to start it on |
+| `error:` value not shown | It applies when a print stops with an error while Klipper keeps running (e.g. a G-code or macro error). On a Klipper **shutdown** (thermal runaway, MCU lost, "Timer too close") every module stops, Auto Light included |
+| Light doesn't change when Auto Light is off | Expected: `AUTO_LIGHT_DISABLE` leaves the light as it is. Without `LIGHT=` it turns off **all** groups |
+| Auto Light is on again after a restart | Expected: nothing is saved. Use `enabled: False` for a permanent change |
+| `option 'default' is now called 'idle'` | Rename the option as the message says (also `finish_hold` → `show_result_for`) |
+| Something else | Search `klippy.log` for `AutoLight` and open an [issue](https://github.com/Niiikoc/Klipper_Auto_Light/issues) with that part of the log |
 
 ---
 
@@ -228,22 +254,12 @@ rm -f auto_light.py
 **If you installed via the Update Manager (git clone):**
 ```bash
 rm -f ~/klipper/klippy/extras/auto_light.py   # remove the symlink
+rm -f ~/printer_data/config/auto_light_macros.cfg
 rm -rf ~/Klipper_Auto_Light                    # remove the cloned repo
 ```
 Then remove the `[update_manager auto_light]` block from your `moonraker.conf` and restart Moonraker.
 
-**In both cases:** remove the `[auto_light]` section from your `printer.cfg`, delete the leftover `auto_light_state.json` from your config folder if present, and restart Klipper.
-
----
-
-## 💬 Notes
-
-- The script uses your Raspberry Pi's system time — make sure your timezone is set correctly
-- Works with any Klipper-supported light control pin
-- You can combine it with other light control macros for manual overrides if desired
-- Schedules are sorted automatically by start time
-- All times use 24-hour format
-- Brightness values are from 0.0 (off) to 1.0 (full power)
+**In both cases:** remove the `[auto_light]` section(s) and any `[include auto_light_macros.cfg]` from your `printer.cfg`, delete `auto_light_state.json` from your config folder if an older version left one, and restart Klipper.
 
 ---
 
@@ -261,6 +277,28 @@ Feel free to check the [issues page](https://github.com/Niiikoc/Klipper_Auto_Lig
 ---
 
 ## 📝 Changelog
+
+### v3.0.0
+- 🌈 Support for `[neopixel]`, `[dotstar]`, `[led]`, `[pca9533]`, `[pca9632]` with colours (named, hex, RGBW, `colour@brightness`)
+- 🧩 Several lights per group (`lights:`), LED index ranges (`sb_leds:2-3`) and independent `[auto_light name]` groups
+- 🖨️ Print-aware values: `printing`, `paused`, `complete`, `error`, `cancelled`, `show_result_for`
+- 🔀 `AUTO_LIGHT_ENABLE/DISABLE PART=schedule|print` to turn off only the time schedule or only the print reaction, toggle buttons in the panel
+- 👀 Switch positions, the manual value and its time left are shown in `AUTO_LIGHT_LIST_SCHEDULES`, the panel and the Moonraker status (`schedule_enabled`, `print_enabled`, `manual`, `manual_remaining`)
+- ⚠️ **Nothing is saved anymore:** `AUTO_LIGHT_DISABLE` and `AUTO_LIGHT_SCHEDULE_DISABLE` last until the next restart (v2.1 saved them, which could leave the lights paused without any sign). Use `enabled: False` for a permanent change; `auto_light_state.json` can be deleted
+- ✋ One rule for manual values: they last until `AUTO_LIGHT_RESUME` or a print starts (or for `DURATION`), and the console says when they end
+- 🏷️ `SET_AUTO_LIGHT` is now `AUTO_LIGHT_RESUME` (the old name still works)
+- 🐛 `AUTO_LIGHT_RESUME` no longer reports "check executed" when automation is off; it reports what it did, or why it could not
+- 🌅 Smooth fades (`fade_time`)
+- ✨ klipper-led_effect integration: `effect:<name>` values with crossfades
+- 🖱️ `AUTO_LIGHT_MENU` control panel (Mainsail) and `auto_light_macros.cfg` buttons
+- ⏲️ `AUTO_LIGHT_SET ... DURATION=`; effects started by hand stop on their own after `show_result_for`
+- ⏱️ Changes happen exactly at schedule boundaries instead of every `check_interval`
+- 📚 Shorter README with a Quick Start; all details moved to `REFERENCE.md`
+- 🧪 Simulation tests (`python -m unittest discover tests`) and test G-code files for the printer (`tests/printer/`)
+- ✨ New `AUTO_LIGHT_SET` command, optional schedule names, `idle` value, up to 10 schedules
+- 🛡️ Clear config errors, warnings for schedule gaps/overlaps, safer G-code execution from timers
+- 📄 `Macro.txt` renamed to `example.cfg`
+- ♻️ Existing v2 configs (`pin:` + `schedule_N`) work unchanged
 
 ### v2.1.0
 - 💾 Enable/disable state now persists across restarts (saved to a JSON state file)
